@@ -20,7 +20,7 @@ public class NetworkBootstrap : MonoBehaviour
             return;
 
         NetworkManager.Singleton.SceneManager.LoadScene(
-            "Arena",
+            "Lobby",
             LoadSceneMode.Single
         );
     }

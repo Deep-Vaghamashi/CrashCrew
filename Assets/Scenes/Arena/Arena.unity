@@ -560,6 +560,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1bfa986e9b32e7f4389fb043a2f9d89e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSpawnManager
+  playerPrefab: {fileID: 3977361895410825052, guid: 0b1c7aaefd026af40839287cae440240, type: 3}
   spawnPoints:
   - {fileID: 278668609}
   - {fileID: 400052534}

@@ -54,9 +54,19 @@ public class GameManager : NetworkBehaviour
 
     private void StartMatch()
     {
+        PlayerSpawnManager spawnManager =
+            FindFirstObjectByType<PlayerSpawnManager>();
+
+        if (spawnManager != null)
+        {
+            spawnManager.SpawnPlayers();
+        }
+
+        ResetPlayerScores();
+
         CurrentState.Value = MatchState.Countdown;
         countdownTimer = countdownDuration;
-        MatchTimeRemaining.Value = 30f;
+        MatchTimeRemaining.Value = 300f;
     }
 
     private void UpdateCountdown()

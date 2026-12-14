@@ -3,51 +3,43 @@ using Unity.Netcode;
 
 public class PlayerSpawnManager : MonoBehaviour
 {
+    [SerializeField] private NetworkObject playerPrefab;
+
     public Transform[] spawnPoints;
 
-    private void Start()
+    public void SpawnPlayers()
     {
+        if (NetworkManager.Singleton == null)
+            return;
+
         if (!NetworkManager.Singleton.IsServer)
             return;
 
-        // Spawn the host player at the first spawn point.
-        MovePlayerToSpawn(NetworkManager.Singleton.LocalClientId, 0);
-
-        NetworkManager.Singleton.OnClientConnectedCallback += OnClientConnected;
-    }
-
-    private void OnClientConnected(ulong clientId)
-    {
-        // Host is already handled above.
-        if (clientId == NetworkManager.Singleton.LocalClientId)
-            return;
-
-        int spawnIndex = (int)(clientId % (ulong)spawnPoints.Length);
-        MovePlayerToSpawn(clientId, spawnIndex);
-    }
-
-    private void MovePlayerToSpawn(ulong clientId, int spawnIndex)
-    {
-        if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(
-                clientId, out NetworkClient client))
-            return;
-
-        NetworkObject playerObject = client.PlayerObject;
-
-        if (playerObject == null)
-            return;
-
-        playerObject.transform.SetPositionAndRotation(
-            spawnPoints[spawnIndex].position,
-            spawnPoints[spawnIndex].rotation
-        );
-    }
-
-    private void OnDestroy()
-    {
-        if (NetworkManager.Singleton != null)
+        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
         {
-            NetworkManager.Singleton.OnClientConnectedCallback -= OnClientConnected;
+            SpawnPlayer(clientId);
         }
+    }
+
+    private void SpawnPlayer(ulong clientId)
+    {
+        if (NetworkManager.Singleton.ConnectedClients.TryGetValue(
+                clientId, out NetworkClient client))
+        {
+            if (client.PlayerObject != null)
+                return;
+        }
+
+        int spawnIndex =
+            (int)(clientId % (ulong)spawnPoints.Length);
+
+        NetworkObject newPlayer =
+            Instantiate(
+                playerPrefab,
+                spawnPoints[spawnIndex].position,
+                spawnPoints[spawnIndex].rotation
+            );
+
+        newPlayer.SpawnAsPlayerObject(clientId, true);
     }
 }
