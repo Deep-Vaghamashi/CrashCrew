@@ -1,5 +1,8 @@
+
+using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 
 public class PlayerSpawnManager : MonoBehaviour
 {
@@ -7,39 +10,188 @@ public class PlayerSpawnManager : MonoBehaviour
 
     public Transform[] spawnPoints;
 
+    private NetworkManager manager;
+
+    private readonly HashSet<ulong> pending =
+        new HashSet<ulong>();
+
+    private readonly HashSet<ulong> manualSpawnRequests =
+        new HashSet<ulong>();
+
+    private readonly List<ulong> processing =
+        new List<ulong>();
+
+    private void Start()
+    {
+        manager = NetworkManager.Singleton;
+
+        if (manager == null || !manager.IsServer)
+            return;
+
+        foreach (ulong clientId in manager.ConnectedClientsIds)
+            pending.Add(clientId);
+
+        manager.OnClientConnectedCallback += OnClientConnected;
+        manager.OnClientDisconnectCallback += OnClientDisconnected;
+    }
+
     public void SpawnPlayers()
     {
-        if (NetworkManager.Singleton == null)
+        manager = NetworkManager.Singleton;
+
+        if (manager == null || !manager.IsServer)
             return;
 
-        if (!NetworkManager.Singleton.IsServer)
-            return;
-
-        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        foreach (ulong clientId in manager.ConnectedClientsIds)
         {
-            SpawnPlayer(clientId);
+            pending.Add(clientId);
+            manualSpawnRequests.Add(clientId);
         }
     }
 
-    private void SpawnPlayer(ulong clientId)
+    private void OnClientConnected(ulong clientId)
     {
-        if (NetworkManager.Singleton.ConnectedClients.TryGetValue(
-                clientId, out NetworkClient client))
+        pending.Add(clientId);
+    }
+
+    private void OnClientDisconnected(ulong clientId)
+    {
+        pending.Remove(clientId);
+        manualSpawnRequests.Remove(clientId);
+    }
+
+    private void Update()
+    {
+        if (manager == null || !manager.IsServer)
+            return;
+
+        if (spawnPoints == null || spawnPoints.Length == 0)
+            return;
+
+        processing.Clear();
+        processing.AddRange(pending);
+        processing.Sort();
+
+        foreach (ulong clientId in processing)
         {
-            if (client.PlayerObject != null)
-                return;
+            if (!manager.ConnectedClients.TryGetValue(
+                clientId, out var client))
+            {
+                pending.Remove(clientId);
+                manualSpawnRequests.Remove(clientId);
+                continue;
+            }
+
+            NetworkObject player = client.PlayerObject;
+
+            if (player != null && !player.IsSpawned)
+                continue;
+
+            if (player == null &&
+                !manualSpawnRequests.Contains(clientId))
+                continue;
+
+            int start = (int)(clientId %
+                (ulong)spawnPoints.Length);
+
+            for (int i = 0; i < spawnPoints.Length; i++)
+            {
+                int index = (start + i) % spawnPoints.Length;
+                Transform point = spawnPoints[index];
+
+                if (point == null ||
+                    IsOccupied(point.position, player))
+                    continue;
+
+                if (player == null)
+                {
+                    if (playerPrefab == null)
+                    {
+                        Debug.LogError(
+                            "Player prefab is not assigned!");
+                        pending.Remove(clientId);
+                        manualSpawnRequests.Remove(clientId);
+                        break;
+                    }
+
+                    player = Instantiate(
+                        playerPrefab,
+                        point.position,
+                        point.rotation
+                    );
+
+                    player.SpawnAsPlayerObject(
+                        clientId, true
+                    );
+
+                    Debug.Log("Spawned Player: " + clientId);
+                }
+                else
+                {
+                    if (player.TryGetComponent<Rigidbody>(
+                        out var rb))
+                    {
+                        if (!rb.isKinematic)
+                        {
+                            rb.linearVelocity = Vector3.zero;
+                            rb.angularVelocity = Vector3.zero;
+                        }
+
+                        rb.position = point.position;
+                        rb.rotation = point.rotation;
+                    }
+
+                    if (player.TryGetComponent<NetworkTransform>(
+                        out var networkTransform))
+                    {
+                        networkTransform.Teleport(
+                            point.position,
+                            point.rotation,
+                            player.transform.localScale
+                        );
+                    }
+                    else
+                    {
+                        player.transform.SetPositionAndRotation(
+                            point.position,
+                            point.rotation
+                        );
+                    }
+                }
+
+                Physics.SyncTransforms();
+
+                pending.Remove(clientId);
+                manualSpawnRequests.Remove(clientId);
+                break;
+            }
+        }
+    }
+
+    private bool IsOccupied(
+        Vector3 position, NetworkObject player)
+    {
+        Collider[] colliders =
+            Physics.OverlapSphere(position, 2.5f);
+
+        foreach (Collider collider in colliders)
+        {
+            PlayerCarController car =
+                collider.GetComponentInParent<PlayerCarController>();
+
+            if (car != null && car.NetworkObject != player)
+                return true;
         }
 
-        int spawnIndex =
-            (int)(clientId % (ulong)spawnPoints.Length);
+        return false;
+    }
 
-        NetworkObject newPlayer =
-            Instantiate(
-                playerPrefab,
-                spawnPoints[spawnIndex].position,
-                spawnPoints[spawnIndex].rotation
-            );
+    private void OnDestroy()
+    {
+        if (manager == null)
+            return;
 
-        newPlayer.SpawnAsPlayerObject(clientId, true);
+        manager.OnClientConnectedCallback -= OnClientConnected;
+        manager.OnClientDisconnectCallback -= OnClientDisconnected;
     }
 }
