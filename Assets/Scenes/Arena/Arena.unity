@@ -457,6 +457,7 @@ GameObject:
   - component: {fileID: 421148855}
   - component: {fileID: 421148853}
   - component: {fileID: 421148854}
+  - component: {fileID: 421148856}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -514,7 +515,8 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 30
-  countdownDuration: 10
+  countdownDuration: 5
+  matchDuration: 30
 --- !u!4 &421148855
 Transform:
   m_ObjectHideFlags: 0
@@ -530,6 +532,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &421148856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421148852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8efd200ef93c70f4cb5e00b5f376407e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MatchScoreManager
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &521522671
 GameObject:
   m_ObjectHideFlags: 0
@@ -593,6 +608,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerRespawnManager
   playerPrefab: {fileID: 3977361895410825052, guid: 0b1c7aaefd026af40839287cae440240, type: 3}
   respawnDelay: 3
+  occupiedRadius: 2.5
+  retryDelay: 0.25
   spawnPoints:
   - {fileID: 278668609}
   - {fileID: 400052534}

@@ -1,28 +1,43 @@
 using UnityEngine;
 using Unity.Netcode;
 
+// Keep this component on PlayerCar: Day 9 collision and health code calls it.
 public class PlayerScore : NetworkBehaviour
 {
-    public NetworkVariable<int> Score =
-        new NetworkVariable<int>(
-            0,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
+    private MatchScoreManager scoreManager;
+
+    private MatchScoreManager GetScoreManager()
+    {
+        if (scoreManager == null)
+            scoreManager = FindFirstObjectByType<MatchScoreManager>();
+        return scoreManager;
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        if (!IsServer) return;
+        var manager = GetScoreManager();
+        if (manager != null && manager.IsSpawned)
+            manager.RegisterPlayer(OwnerClientId); // Never resets an existing score.
+    }
 
     public void AddScore(int amount)
     {
-        if (!IsServer)
+        if (!IsSpawned || !IsServer) return;
+        var manager = GetScoreManager();
+        if (manager == null || !manager.IsSpawned)
+        {
+            Debug.LogError("CrashCrew: MatchScoreManager is missing or not spawned on the Arena GameManager.", this);
             return;
-
-        Score.Value += amount;
+        }
+        manager.AddScore(OwnerClientId, amount);
     }
 
     public void ResetScore()
     {
-        if (!IsServer)
-            return;
-
-        Score.Value = 0;
+        if (!IsSpawned || !IsServer) return;
+        var manager = GetScoreManager();
+        if (manager != null && manager.IsSpawned)
+            manager.ResetScore(OwnerClientId);
     }
 }

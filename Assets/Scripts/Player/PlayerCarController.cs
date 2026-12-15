@@ -42,6 +42,10 @@ public class PlayerCarController : NetworkBehaviour
     private void Update()
     {
         if (!IsSpawned || !IsOwner || !IsClient) return;
+        if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
+        if (gameManager == null || !gameManager.IsSpawned ||
+            gameManager.CurrentState.Value != GameManager.MatchState.Playing) return;
+
         double now = Time.unscaledTimeAsDouble;
         if (now < nextSendTime) return;
         nextSendTime = now + InputInterval;
@@ -55,15 +59,12 @@ public class PlayerCarController : NetworkBehaviour
             if (keyboard.aKey.isPressed) input.x -= 1f;
             if (keyboard.dKey.isPressed) input.x += 1f;
         }
-        if (IsServer) AcceptInput(input);
-        else SubmitInputRpc(input);
+        if (IsServer) AcceptServerInput(input);
+        else gameManager.SubmitVehicleInputRpc(NetworkObjectId, input);
     }
 
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner,
-        Delivery = RpcDelivery.Unreliable)]
-    private void SubmitInputRpc(Vector2 input) => AcceptInput(input);
-
-    private void AcceptInput(Vector2 input)
+    // Called only on the server, after GameManager validates the RPC sender.
+    public void AcceptServerInput(Vector2 input)
     {
         if (!IsSpawned || !IsServer ||
             float.IsNaN(input.x) || float.IsInfinity(input.x) ||
