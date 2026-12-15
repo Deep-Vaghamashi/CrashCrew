@@ -111,9 +111,11 @@ public class PlayerRespawnManager : MonoBehaviour
         return null;
     }
 
-    private void OnDisable()
+    public void CancelAllRespawns()
     {
         StopAllCoroutines();
         pending.Clear();
     }
+
+    private void OnDisable() => CancelAllRespawns();
 }

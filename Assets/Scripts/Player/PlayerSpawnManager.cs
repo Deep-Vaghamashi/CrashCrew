@@ -1,197 +1,77 @@
-
 using System.Collections.Generic;
-using UnityEngine;
 using Unity.Netcode;
 using Unity.Netcode.Components;
+using UnityEngine;
 
 public class PlayerSpawnManager : MonoBehaviour
 {
     [SerializeField] private NetworkObject playerPrefab;
-
     public Transform[] spawnPoints;
 
-    private NetworkManager manager;
-
-    private readonly HashSet<ulong> pending =
-        new HashSet<ulong>();
-
-    private readonly HashSet<ulong> manualSpawnRequests =
-        new HashSet<ulong>();
-
-    private readonly List<ulong> processing =
-        new List<ulong>();
-
-    private void Start()
+    private List<Transform> ValidPoints()
     {
-        manager = NetworkManager.Singleton;
-
-        if (manager == null || !manager.IsServer)
-            return;
-
-        foreach (ulong clientId in manager.ConnectedClientsIds)
-            pending.Add(clientId);
-
-        manager.OnClientConnectedCallback += OnClientConnected;
-        manager.OnClientDisconnectCallback += OnClientDisconnected;
-    }
-
-    public void SpawnPlayers()
-    {
-        manager = NetworkManager.Singleton;
-
-        if (manager == null || !manager.IsServer)
-            return;
-
-        foreach (ulong clientId in manager.ConnectedClientsIds)
+        var points = new List<Transform>();
+        if (spawnPoints == null) return points;
+        foreach (Transform point in spawnPoints)
         {
-            pending.Add(clientId);
-            manualSpawnRequests.Add(clientId);
+            if (point == null || points.Contains(point)) continue;
+            bool overlaps = false;
+            foreach (Transform existing in points)
+                if ((point.position - existing.position).sqrMagnitude < 25f) { overlaps = true; break; }
+            if (!overlaps) points.Add(point);
         }
+        return points;
     }
 
-    private void OnClientConnected(ulong clientId)
+    public int SpawnCapacity => ValidPoints().Count;
+
+    // Retain the public method name from Day 9 for compatibility.
+    public void SpawnPlayers() => TrySpawnPlayers();
+
+    // Called once per round by the server after scene synchronization.
+    public bool TrySpawnPlayers()
     {
-        pending.Add(clientId);
-    }
+        NetworkManager manager = NetworkManager.Singleton;
+        if (manager == null || !manager.IsServer || !manager.IsListening || playerPrefab == null) return false;
+        var ids = new List<ulong>(manager.ConnectedClientsIds);
+        ids.Sort();
+        var points = ValidPoints();
+        if (ids.Count > points.Count) return false;
 
-    private void OnClientDisconnected(ulong clientId)
-    {
-        pending.Remove(clientId);
-        manualSpawnRequests.Remove(clientId);
-    }
-
-    private void Update()
-    {
-        if (manager == null || !manager.IsServer)
-            return;
-
-        if (spawnPoints == null || spawnPoints.Length == 0)
-            return;
-
-        processing.Clear();
-        processing.AddRange(pending);
-        processing.Sort();
-
-        foreach (ulong clientId in processing)
+        // Validate all existing player objects before changing any of them.
+        foreach (ulong id in ids)
         {
-            if (!manager.ConnectedClients.TryGetValue(
-                clientId, out var client))
+            NetworkObject existing = manager.ConnectedClients[id].PlayerObject;
+            if (existing != null && existing.IsSpawned && existing.GetComponent<PlayerCarController>() == null)
+                return false;
+        }
+
+        for (int i = 0; i < ids.Count; i++)
+        {
+            ulong id = ids[i];
+            Transform point = points[i];
+            NetworkObject player = manager.ConnectedClients[id].PlayerObject;
+            if (player == null || !player.IsSpawned)
             {
-                pending.Remove(clientId);
-                manualSpawnRequests.Remove(clientId);
-                continue;
+                player = Instantiate(playerPrefab, point.position, point.rotation);
+                player.SpawnAsPlayerObject(id, true);
             }
-
-            NetworkObject player = client.PlayerObject;
-
-            if (player != null && !player.IsSpawned)
-                continue;
-
-            if (player == null &&
-                !manualSpawnRequests.Contains(clientId))
-                continue;
-
-            int start = (int)(clientId %
-                (ulong)spawnPoints.Length);
-
-            for (int i = 0; i < spawnPoints.Length; i++)
+            else
             {
-                int index = (start + i) % spawnPoints.Length;
-                Transform point = spawnPoints[index];
-
-                if (point == null ||
-                    IsOccupied(point.position, player))
-                    continue;
-
-                if (player == null)
+                // Safety for automatic player creation: never create a duplicate.
+                if (player.TryGetComponent<Rigidbody>(out var rb))
                 {
-                    if (playerPrefab == null)
-                    {
-                        Debug.LogError(
-                            "Player prefab is not assigned!");
-                        pending.Remove(clientId);
-                        manualSpawnRequests.Remove(clientId);
-                        break;
-                    }
-
-                    player = Instantiate(
-                        playerPrefab,
-                        point.position,
-                        point.rotation
-                    );
-
-                    player.SpawnAsPlayerObject(
-                        clientId, true
-                    );
-
-                    Debug.Log("Spawned Player: " + clientId);
+                    if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+                    rb.position = point.position;
+                    rb.rotation = point.rotation;
                 }
-                else
-                {
-                    if (player.TryGetComponent<Rigidbody>(
-                        out var rb))
-                    {
-                        if (!rb.isKinematic)
-                        {
-                            rb.linearVelocity = Vector3.zero;
-                            rb.angularVelocity = Vector3.zero;
-                        }
-
-                        rb.position = point.position;
-                        rb.rotation = point.rotation;
-                    }
-
-                    if (player.TryGetComponent<NetworkTransform>(
-                        out var networkTransform))
-                    {
-                        networkTransform.Teleport(
-                            point.position,
-                            point.rotation,
-                            player.transform.localScale
-                        );
-                    }
-                    else
-                    {
-                        player.transform.SetPositionAndRotation(
-                            point.position,
-                            point.rotation
-                        );
-                    }
-                }
-
-                Physics.SyncTransforms();
-
-                pending.Remove(clientId);
-                manualSpawnRequests.Remove(clientId);
-                break;
+                if (player.TryGetComponent<NetworkTransform>(out var nt))
+                    nt.Teleport(point.position, point.rotation, player.transform.localScale);
+                else player.transform.SetPositionAndRotation(point.position, point.rotation);
             }
+            if (player.TryGetComponent<PlayerHealth>(out var health)) health.ResetHealth();
+            Physics.SyncTransforms();
         }
-    }
-
-    private bool IsOccupied(
-        Vector3 position, NetworkObject player)
-    {
-        Collider[] colliders =
-            Physics.OverlapSphere(position, 2.5f);
-
-        foreach (Collider collider in colliders)
-        {
-            PlayerCarController car =
-                collider.GetComponentInParent<PlayerCarController>();
-
-            if (car != null && car.NetworkObject != player)
-                return true;
-        }
-
-        return false;
-    }
-
-    private void OnDestroy()
-    {
-        if (manager == null)
-            return;
-
-        manager.OnClientConnectedCallback -= OnClientConnected;
-        manager.OnClientDisconnectCallback -= OnClientDisconnected;
+        return true;
     }
 }

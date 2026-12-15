@@ -458,6 +458,7 @@ GameObject:
   - component: {fileID: 421148853}
   - component: {fileID: 421148854}
   - component: {fileID: 421148856}
+  - component: {fileID: 421148857}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -515,8 +516,38 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 30
-  countdownDuration: 5
+  PhaseEndsAt:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  FinalResult:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+  LoadedPlayers:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  ConnectedPlayers:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  RoundNumber:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  AvailableSpawnPoints:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  countdownDuration: 20
   matchDuration: 30
+  minimumPlayers: 2
 --- !u!4 &421148855
 Transform:
   m_ObjectHideFlags: 0
@@ -545,6 +576,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MatchScoreManager
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &421148857
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421148852}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab5d55f6cf70c34da5d01c6f72c83de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DisconnectTester
 --- !u!1 &521522671
 GameObject:
   m_ObjectHideFlags: 0
