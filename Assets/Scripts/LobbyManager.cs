@@ -27,7 +27,8 @@ public class LobbyManager : NetworkBehaviour
     private NetworkList<LobbyEntry> roster;
     private bool starting;
     private GameObject uiRoot;
-    private TMP_Text playerList, status, role, readyLabel;
+    private TMP_Text playerList, status, role, readyLabel, roomLabel;
+    private Button copyCodeButton;
     private Button readyButton, startButton, leaveButton;
     private string error = "";
     public bool IsAcceptingPlayers => IsSpawned && IsServer && !starting;
@@ -53,16 +54,25 @@ public class LobbyManager : NetworkBehaviour
         Day12UI.EnsureEventSystem();
         uiRoot = Day12UI.CanvasRoot("Day12LobbyCanvas");
         SceneManager.MoveGameObjectToScene(uiRoot, gameObject.scene);
-        RectTransform p = Day12UI.Panel(uiRoot.transform, 740, 560);
-        Day12UI.Label(p, "CRASHCREW  /  LOBBY", 34, 0, 230, 660, 52, Day12UI.Accent);
-        role = Day12UI.Label(p, "Connecting...", 18, 0, 176, 660, 38, Day12UI.Muted);
-        playerList = Day12UI.Label(p, "", 25, 0, 63, 650, 170, Color.white);
+        RectTransform p = Day12UI.Panel(uiRoot.transform, 740, 620);
+        Day12UI.Label(p, "CRASHCREW  /  LOBBY", 34, 0, 268, 660, 52, Day12UI.Accent);
+        role = Day12UI.Label(p, "Connecting...", 18, 0, 215, 660, 38, Day12UI.Muted);
+        roomLabel = Day12UI.Label(p, "", 23, -100, 168, 430, 42, Day12UI.Accent);
+        copyCodeButton = Day12UI.Button(p, "COPY CODE", 235, 168, 170, 38, Day12UI.Secondary, CopyCode);
+        playerList = Day12UI.Label(p, "", 25, 0, 65, 650, 150, Color.white);
         playerList.richText = false;
         status = Day12UI.Label(p, "Waiting for players...", 18, 0, -48, 660, 60, Day12UI.Muted);
         readyButton = Day12UI.Button(p, "READY", 0, -119, 320, 48, Day12UI.Accent, ToggleReady, out readyLabel);
         startButton = Day12UI.Button(p, "START MATCH", 0, -179, 320, 48, Day12UI.Blue, StartMatch);
         leaveButton = Day12UI.Button(p, "LEAVE LOBBY", 0, -239, 320, 48, Day12UI.Secondary, () => NetworkBootstrap.Instance?.LeaveSession());
         readyButton.interactable = false; startButton.interactable = false;
+    }
+
+    private void CopyCode()
+    {
+        var session = NetworkBootstrap.Instance;
+        if (session != null && session.IsRelaySession && !string.IsNullOrEmpty(session.RoomCode))
+            GUIUtility.systemCopyBuffer = session.RoomCode;
     }
 
     private int IndexOf(ulong id)
@@ -137,6 +147,10 @@ public class LobbyManager : NetworkBehaviour
     {
         if (IsServer && IsSpawned) ReconcileRoster();
         if (status == null) return;
+        var session = NetworkBootstrap.Instance;
+        bool relay = session != null && session.IsRelaySession;
+        roomLabel.text = relay ? "ROOM CODE: " + session.RoomCode : "LOCAL / SAME PC";
+        copyCodeButton.gameObject.SetActive(relay && !string.IsNullOrEmpty(session.RoomCode));
         bool online = IsSpawned && IsClient && NetworkManager != null && NetworkManager.IsConnectedClient;
         if (!online)
         {

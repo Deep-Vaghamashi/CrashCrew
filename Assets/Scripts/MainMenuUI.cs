@@ -6,7 +6,10 @@ public class MainMenuUI : MonoBehaviour
 {
     private GameObject canvas, home, play, settings;
     private TMP_InputField nameInput, addressInput;
-    private TMP_Text status, volumeLabel, displayLabel;
+    private TMP_Text status, volumeLabel, displayLabel, addressLabel, modeLabel, helpLabel;
+    private Button modeButton;
+    private bool onlineMode = true;
+    private string localAddress = "127.0.0.1", relayCode = "";
     private Button hostButton, joinButton, backButton, cancelButton;
     private float volume;
     private NetworkBootstrap Session => NetworkBootstrap.Instance;
@@ -21,20 +24,22 @@ public class MainMenuUI : MonoBehaviour
         Day12UI.Button(h, "PLAY", 0, 40, 340, 58, Day12UI.Accent, () => Show(play));
         Day12UI.Button(h, "SETTINGS", 0, -32, 340, 58, Day12UI.Secondary, () => Show(settings));
         Day12UI.Button(h, "QUIT", 0, -104, 340, 58, Day12UI.Secondary, Quit);
-        Day12UI.Label(h, "LOCAL MULTIPLAYER  /  DEVELOPMENT BUILD", 15, 0, -198, 580, 35, Day12UI.Muted);
+        Day12UI.Label(h, "ONLINE + LOCAL MULTIPLAYER  /  DEVELOPMENT BUILD", 15, 0, -198, 580, 35, Day12UI.Muted);
 
-        RectTransform p = Day12UI.Panel(canvas.transform, 680, 590); play = p.gameObject;
-        Day12UI.Label(p, "PLAY CRASHCREW", 36, 0, 245, 630, 56, Day12UI.Accent);
-        Day12UI.Label(p, "PLAYER NAME", 18, 0, 185, 560, 28, Day12UI.Muted);
-        nameInput = Day12UI.Input(p, Session != null ? Session.SavedName : "Player", "Enter name", 16, 0, 145, 500, 50);
-        Day12UI.Label(p, "HOST IP ADDRESS  /  PORT 7777", 18, 0, 88, 560, 28, Day12UI.Muted);
-        addressInput = Day12UI.Input(p, "127.0.0.1", "Host address", 15, 0, 49, 500, 50);
-        hostButton = Day12UI.Button(p, "HOST GAME", -130, -22, 240, 52, Day12UI.Accent, () => Session?.Host(nameInput.text));
-        joinButton = Day12UI.Button(p, "JOIN GAME", 130, -22, 240, 52, Day12UI.Blue, () => Session?.Join(nameInput.text, addressInput.text));
-        status = Day12UI.Label(p, "", 19, 0, -101, 610, 75, Day12UI.Muted);
-        backButton = Day12UI.Button(p, "BACK", 0, -180, 300, 48, Day12UI.Secondary, () => Show(home));
-        cancelButton = Day12UI.Button(p, "CANCEL CONNECTION", 0, -180, 300, 48, Day12UI.Secondary, () => Session?.CancelConnection());
-        Day12UI.Label(p, "Start the host first. Use 127.0.0.1 on the same PC.", 17, 0, -248, 610, 55, Day12UI.Muted);
+        RectTransform p = Day12UI.Panel(canvas.transform, 680, 610); play = p.gameObject;
+        Day12UI.Label(p, "PLAY CRASHCREW", 36, 0, 260, 630, 56, Day12UI.Accent);
+        modeButton = Day12UI.Button(p, "", 0, 200, 500, 46, Day12UI.Secondary, SwitchMode, out modeLabel);
+        Day12UI.Label(p, "PLAYER NAME", 18, 0, 150, 560, 28, Day12UI.Muted);
+        nameInput = Day12UI.Input(p, Session != null ? Session.SavedName : "Player", "Enter name", 16, 0, 110, 500, 48);
+        addressLabel = Day12UI.Label(p, "", 18, 0, 55, 560, 28, Day12UI.Muted);
+        addressInput = Day12UI.Input(p, "", "Code or IP address", 16, 0, 17, 500, 48);
+        hostButton = Day12UI.Button(p, "HOST GAME", -130, -52, 240, 52, Day12UI.Accent, Host);
+        joinButton = Day12UI.Button(p, "JOIN GAME", 130, -52, 240, 52, Day12UI.Blue, Join);
+        status = Day12UI.Label(p, "", 19, 0, -123, 610, 75, Day12UI.Muted);
+        backButton = Day12UI.Button(p, "BACK", 0, -202, 300, 48, Day12UI.Secondary, () => Show(home));
+        cancelButton = Day12UI.Button(p, "CANCEL CONNECTION", 0, -202, 300, 48, Day12UI.Secondary, () => Session?.CancelConnection());
+        helpLabel = Day12UI.Label(p, "", 17, 0, -263, 610, 55, Day12UI.Muted);
+        RefreshMode();
 
         RectTransform s = Day12UI.Panel(canvas.transform, 640, 480); settings = s.gameObject;
         Day12UI.Label(s, "SETTINGS", 40, 0, 180, 580, 60, Day12UI.Accent);
@@ -61,8 +66,33 @@ public class MainMenuUI : MonoBehaviour
         status.text = Session != null ? Session.Status : "Start from the Bootstrap scene.";
         hostButton.interactable = joinButton.interactable = !busy && Session != null;
         nameInput.interactable = addressInput.interactable = !busy;
+        modeButton.interactable = !busy;
         backButton.gameObject.SetActive(!busy);
         cancelButton.gameObject.SetActive(busy);
+    }
+    private void Host()
+    {
+        if (onlineMode) Session?.HostOnline(nameInput.text);
+        else Session?.Host(nameInput.text);
+    }
+    private void Join()
+    {
+        if (onlineMode) Session?.JoinOnline(nameInput.text, addressInput.text);
+        else Session?.Join(nameInput.text, addressInput.text);
+    }
+    private void SwitchMode()
+    {
+        if (Session != null && Session.Busy) return;
+        if (onlineMode) relayCode = addressInput.text; else localAddress = addressInput.text;
+        onlineMode = !onlineMode;
+        RefreshMode();
+    }
+    private void RefreshMode()
+    {
+        modeLabel.text = onlineMode ? "MODE: ONLINE (click for Local)" : "MODE: LOCAL (click for Online)";
+        addressLabel.text = onlineMode ? "RELAY JOIN CODE (join only)" : "HOST IP ADDRESS / PORT 7777";
+        addressInput.text = onlineMode ? relayCode : localAddress;
+        helpLabel.text = onlineMode ? "Host generates a room code. Share it privately with your friend." : "Start host first; use 127.0.0.1 on the same PC.";
     }
     private void Show(GameObject panel)
     {
